@@ -1,11 +1,8 @@
-// Collects the static files of every built frontend CX into public/<cx>/ so
-// that one Fastly service can serve them, and writes for each CX a consumer
-// definition whose baseURL points at the Fastly service:
-//
-// - <cx>.zip: only the .client-extension-config.json. Deploy it to DXP (deploy
-//   folder or CX upload) to register the CX without its files.
-// - client-extension.yaml: for a consumer workspace (no assemble block).
-// - <cx>.client-extension-config.json: the same definition, unzipped.
+// Collects the static files (JS/CSS) of every built frontend CX into
+// public/<cx>/ so that one Fastly service can serve them, and writes for each
+// CX a consumer zip, consumer/<cx>.zip, that holds only the
+// .client-extension-config.json with baseURL pointing at Fastly. Deploying the
+// zip to DXP registers the CX; the browser loads its files from Fastly.
 //
 // Usage: node scripts/collect-static.mjs <public base URL>
 //
@@ -25,10 +22,13 @@ if (!baseURL) {
 }
 
 const rootDir = path.resolve(import.meta.dirname, '..');
+const consumerDir = path.join(rootDir, 'consumer');
 const publicDir = path.join(rootDir, 'public');
 
-fs.rmSync(publicDir, {force: true, recursive: true});
-fs.mkdirSync(publicDir, {recursive: true});
+for (const dir of [consumerDir, publicDir]) {
+	fs.rmSync(dir, {force: true, recursive: true});
+	fs.mkdirSync(dir, {recursive: true});
+}
 
 const hashPattern = /\.[0-9a-f]{40}(\.[a-z0-9]+)$/;
 
@@ -83,48 +83,18 @@ for (const zip of zips) {
 	const configFile = fs.readdirSync(tmpDir).find((name) => name.endsWith('.client-extension-config.json'));
 	const config = JSON.parse(fs.readFileSync(path.join(tmpDir, configFile), 'utf8'));
 
-	const cxBaseURL = `${baseURL}/${cxName}`;
-	const yaml = [];
-
-	for (const [pid, cet] of Object.entries(config)) {
-		const id = pid.split('~')[1];
-
-		cet.baseURL = cxBaseURL;
+	for (const cet of Object.values(config)) {
+		cet.baseURL = `${baseURL}/${cxName}`;
 		cet.typeSettings = cet.typeSettings.map((setting) =>
 			setting.replace(/[^\s=,]+\.[0-9a-f]{40}\.[a-z0-9]+/g, unhash)
 		);
 
 		delete cet.buildTimestamp;
-
-		yaml.push(`${id}:`, `    baseURL: ${cxBaseURL}`, `    name: ${cet.name}`, `    type: ${cet.type}`);
-
-		const lists = {};
-
-		for (const setting of cet.typeSettings) {
-			const [key, ...rest] = setting.split('=');
-
-			(lists[key] ||= []).push(...rest.join('=').split('\n'));
-		}
-
-		for (const key of Object.keys(lists).sort()) {
-			const values = lists[key];
-
-			if (['cssURLs', 'urls'].includes(key) || values.length > 1) {
-				yaml.push(`    ${key}:`, ...values.map((value) => `        - ${value}`));
-			}
-			else {
-				yaml.push(`    ${key}: ${values[0]}`);
-			}
-		}
 	}
 
-	fs.writeFileSync(
-		path.join(cxPublicDir, `${cxName}.client-extension-config.json`),
-		JSON.stringify(config, null, '\t') + '\n'
-	);
-	fs.writeFileSync(path.join(cxPublicDir, 'client-extension.yaml'), yaml.join('\n') + '\n');
+	fs.writeFileSync(path.join(tmpDir, configFile), JSON.stringify(config, null, '\t') + '\n');
 
-	execFileSync('zip', ['-j', '-q', path.join(cxPublicDir, `${cxName}.zip`), path.join(cxPublicDir, `${cxName}.client-extension-config.json`)]);
+	execFileSync('zip', ['-j', '-q', path.join(consumerDir, `${cxName}.zip`), path.join(tmpDir, configFile)]);
 
 	fs.rmSync(tmpDir, {force: true, recursive: true});
 
@@ -137,7 +107,7 @@ const links = index
 	.map(
 		({cxName, files}) =>
 			`<li><b>${cxName}</b>: ` +
-			[`${cxName}.zip`, ...files, 'client-extension.yaml', `${cxName}.client-extension-config.json`]
+			files
 				.map((file) => `<a href="${cxName}/${file}">${file}</a>`)
 				.join(', ') +
 			'</li>'

@@ -10,7 +10,7 @@ concurrency:
   group: fastly-publish
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   publish:
@@ -57,6 +57,18 @@ jobs:
           npx compute-js-static-publish publish-content --non-interactive --json > publish.json
           cat publish.json
           jq -e .purge.ok publish.json
+
+      - name: Attach consumer zips to the "latest" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="Consumer zips for https://${{ steps.deploy.outputs.domain }}/ (built from ${GITHUB_SHA::7}). Deploy a zip to DXP to register the CX; its JS/CSS load from Fastly."
+          if gh release view latest >/dev/null 2>&1; then
+            gh release edit latest --notes "$notes"
+          else
+            gh release create latest --notes "$notes" --target "$GITHUB_SHA" --title "Latest consumer zips"
+          fi
+          gh release upload latest consumer/*.zip --clobber
 
       - name: Summary
         run: |

@@ -4,12 +4,12 @@ A Liferay workspace builds frontend CX as usual. CI publishes their static files
 to one Fastly Compute service, and other workspaces or DXP instances use them
 through code-less CX definitions whose `baseURL` points at Fastly.
 
-Live demo: https://broadly-deciding-doberman.edgecompute.app/ (for example
-[`shared-hello-element/client-extension.yaml`](https://broadly-deciding-doberman.edgecompute.app/shared-hello-element/client-extension.yaml)).
+Live demo: https://broadly-deciding-doberman.edgecompute.app/ (JS/CSS only).
+Consumer zips: [latest release](https://github.com/allen-ziegenfus/fastly-cx-example/releases/tag/latest).
 
 ```
 client-extensions/        producer CX (globalJS, customElement with useESM)
-scripts/collect-static.mjs  dist/*.zip -> public/<cx>/ + consumer definitions
+scripts/collect-static.mjs  dist/*.zip -> public/<cx>/ (Fastly) + consumer/<cx>.zip (release)
 fastly/                   managed @fastly/compute-js-static-publish project
   static-publish.project.js   the only Fastly config (serviceId lands here)
   hono-compose/10-headers.ts  CORS + Cache-Control
@@ -41,13 +41,11 @@ files, which also purges the Fastly cache.
 
 ## Consumer side
 
-Each CX folder on Fastly has:
-
-- `<cx>.zip`: only the `.client-extension-config.json`, with `baseURL` pointing
-  at Fastly. Deploy it to DXP (deploy folder or CX upload): DXP registers the CX
-  and the browser loads the JS/CSS from Fastly, not from DXP.
-- `client-extension.yaml`: for a consumer workspace (no `assemble` block).
-- `<cx>.client-extension-config.json`: the same definition, unzipped.
+Fastly serves only the JS/CSS. Each CI run attaches `<cx>.zip` to the
+[`latest` release](https://github.com/allen-ziegenfus/fastly-cx-example/releases/tag/latest).
+The zip holds only the `.client-extension-config.json`, with `baseURL` pointing
+at Fastly. Deploy it to DXP (deploy folder or CX upload): DXP registers the CX
+and the browser loads the JS/CSS from Fastly, not from DXP.
 
 ## Open questions
 
