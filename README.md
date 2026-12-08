@@ -4,6 +4,9 @@ A Liferay workspace builds frontend CX as usual. CI publishes their static files
 to one Fastly Compute service, and other workspaces or DXP instances use them
 through code-less CX definitions whose `baseURL` points at Fastly.
 
+Live demo: https://broadly-deciding-doberman.edgecompute.app/ (for example
+[`shared-hello-element/client-extension.yaml`](https://broadly-deciding-doberman.edgecompute.app/shared-hello-element/client-extension.yaml)).
+
 ```
 client-extensions/        producer CX (globalJS, customElement with useESM)
 scripts/collect-static.mjs  dist/*.zip -> public/<cx>/ + consumer definitions
