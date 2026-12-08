@@ -41,9 +41,13 @@ files, which also purges the Fastly cache.
 
 ## Consumer side
 
-Each CX gets `https://<service>.edgecompute.app/<cx>/client-extension.yaml`
-(paste into a consumer workspace, no `assemble` block) and
-`<cx>.client-extension-config.json` (code-less definition, e.g. for a deploy folder).
+Each CX folder on Fastly has:
+
+- `<cx>.zip`: only the `.client-extension-config.json`, with `baseURL` pointing
+  at Fastly. Deploy it to DXP (deploy folder or CX upload): DXP registers the CX
+  and the browser loads the JS/CSS from Fastly, not from DXP.
+- `client-extension.yaml`: for a consumer workspace (no `assemble` block).
+- `<cx>.client-extension-config.json`: the same definition, unzipped.
 
 ## Open questions
 

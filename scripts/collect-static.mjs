@@ -1,7 +1,11 @@
 // Collects the static files of every built frontend CX into public/<cx>/ so
 // that one Fastly service can serve them, and writes for each CX a consumer
-// definition (client-extension.yaml and .client-extension-config.json) whose
-// baseURL points at the Fastly service.
+// definition whose baseURL points at the Fastly service:
+//
+// - <cx>.zip: only the .client-extension-config.json. Deploy it to DXP (deploy
+//   folder or CX upload) to register the CX without its files.
+// - client-extension.yaml: for a consumer workspace (no assemble block).
+// - <cx>.client-extension-config.json: the same definition, unzipped.
 //
 // Usage: node scripts/collect-static.mjs <public base URL>
 //
@@ -120,6 +124,8 @@ for (const zip of zips) {
 	);
 	fs.writeFileSync(path.join(cxPublicDir, 'client-extension.yaml'), yaml.join('\n') + '\n');
 
+	execFileSync('zip', ['-j', '-q', path.join(cxPublicDir, `${cxName}.zip`), path.join(cxPublicDir, `${cxName}.client-extension-config.json`)]);
+
 	fs.rmSync(tmpDir, {force: true, recursive: true});
 
 	index.push({cxName, files});
@@ -131,7 +137,7 @@ const links = index
 	.map(
 		({cxName, files}) =>
 			`<li><b>${cxName}</b>: ` +
-			[...files, 'client-extension.yaml', `${cxName}.client-extension-config.json`]
+			[`${cxName}.zip`, ...files, 'client-extension.yaml', `${cxName}.client-extension-config.json`]
 				.map((file) => `<a href="${cxName}/${file}">${file}</a>`)
 				.join(', ') +
 			'</li>'
