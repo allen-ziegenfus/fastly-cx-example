@@ -1,0 +1,16 @@
+assemble:
+    - from: assets
+      hashify: '*.{css,js}'
+      into: static
+shared-hello-element:
+    cssURLs:
+        - style.*.css
+    friendlyURLMapping: shared-hello-element
+    htmlElementName: shared-hello-element
+    instanceable: true
+    name: Shared Hello Element
+    portletCategoryName: category.client-extensions
+    type: customElement
+    urls:
+        - index.*.js
+    useESM: true

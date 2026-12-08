@@ -1,0 +1,8 @@
+assemble:
+    - from: assets
+      hashify: global.js
+      into: static
+shared-hello-global-js:
+    name: Shared Hello Global JS
+    type: globalJS
+    url: global.*.js

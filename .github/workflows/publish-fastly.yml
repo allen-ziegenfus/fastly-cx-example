@@ -1,0 +1,63 @@
+name: Publish shared client extensions to Fastly
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+concurrency:
+  cancel-in-progress: false
+  group: fastly-publish
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    env:
+      CI: true
+      FASTLY_API_TOKEN: ${{ secrets.FASTLY_API_TOKEN }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build client extensions
+        run: ./gradlew build
+
+      - name: Install the static publisher
+        working-directory: fastly
+        run: |
+          npm ci
+          (cd hono-compose && npm ci)
+
+      - name: Deploy the Compute app (no-op when unchanged)
+        id: deploy
+        working-directory: fastly
+        run: |
+          npx compute-js-static-publish deploy --non-interactive --json > deploy.json
+          cat deploy.json
+          npx compute-js-static-publish status --json > status.json
+          echo "domain=$(jq -r .domain status.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Collect static files
+        run: node scripts/collect-static.mjs "https://${{ steps.deploy.outputs.domain }}"
+
+      - name: Publish static files (purges the Fastly cache)
+        working-directory: fastly
+        run: |
+          npx compute-js-static-publish publish-content --non-interactive --json > publish.json
+          cat publish.json
+          jq -e .purge.ok publish.json
+
+      - name: Summary
+        run: |
+          echo "Published to https://${{ steps.deploy.outputs.domain }}/" >> "$GITHUB_STEP_SUMMARY"
