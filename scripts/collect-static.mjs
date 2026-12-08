@@ -1,7 +1,8 @@
 // Collects the static files (JS/CSS) of every built frontend CX into
 // public/<cx>/ so that one Fastly service can serve them, and writes for each
 // CX a consumer zip, consumer/<cx>.zip, that holds only the
-// .client-extension-config.json with baseURL pointing at Fastly. Deploying the
+// .client-extension-config.json (baseURL pointing at Fastly) and
+// WEB-INF/liferay-plugin-package.properties. Deploying the
 // zip to DXP registers the CX; the browser loads its files from Fastly.
 //
 // Usage: node scripts/collect-static.mjs <public base URL>
@@ -94,7 +95,21 @@ for (const zip of zips) {
 
 	fs.writeFileSync(path.join(tmpDir, configFile), JSON.stringify(config, null, '\t') + '\n');
 
-	execFileSync('zip', ['-j', '-q', path.join(consumerDir, `${cxName}.zip`), path.join(tmpDir, configFile)]);
+	// DXP needs WEB-INF/liferay-plugin-package.properties to deploy the zip.
+	// Drop the frontend line: the consumer zip has no static/ folder.
+
+	const pluginPackageFile = path.join(tmpDir, 'WEB-INF', 'liferay-plugin-package.properties');
+
+	fs.writeFileSync(
+		pluginPackageFile,
+		fs
+			.readFileSync(pluginPackageFile, 'utf8')
+			.split('\n')
+			.filter((line) => !line.startsWith('Liferay-Client-Extension-Frontend='))
+			.join('\n')
+	);
+
+	execFileSync('zip', ['-q', path.join(consumerDir, `${cxName}.zip`), configFile, 'WEB-INF/liferay-plugin-package.properties'], {cwd: tmpDir});
 
 	fs.rmSync(tmpDir, {force: true, recursive: true});
 
